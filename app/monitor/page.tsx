@@ -15,6 +15,8 @@ import styles from "./dashboard.module.css";
 import { useRouter } from "next/navigation";
 import { isCalibrated, loadThresholds } from "@/lib/settingsStorage";
 import { useVoiceConfirm } from "@/hooks/useVoiceConfirm";
+import "@/lib/silenceTflite";
+
 
 type OpenEpisode = {
   startedAt: number;
@@ -34,18 +36,7 @@ function saveEpisode(ep: OpenEpisode, acknowledged: boolean) {
   }).catch(() => {});
 }
 
-if (typeof window !== "undefined") {
-  const originalError = console.error;
-  console.error = (...args: unknown[]) => {
-    if (
-      typeof args[0] === "string" &&
-      args[0].includes("TensorFlow Lite XNNPACK delegate")
-    ) {
-      return;
-    }
-    originalError(...args);
-  };
-}
+
 
 type AlertStage = EscalationAction | "OK";
 
