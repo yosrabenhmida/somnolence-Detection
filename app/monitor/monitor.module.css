@@ -16,6 +16,35 @@
   background: #0a0e14;
   border-right: 1px solid #1d2530;
 }
+.voice {
+  min-height: 72px;
+  border-radius: 22px;
+  border: 1px solid #2dd4bf;
+  background: transparent;
+  color: #2dd4bf;
+  font-size: 20px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.voice:hover {
+  background: #0c2a27;
+}
+
+.listening {
+  background: #0c2a27;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 8px rgba(45, 212, 191, 0.25);
+  }
+}
 
 @media (max-width: 700px) {
   .railPlaceholder {

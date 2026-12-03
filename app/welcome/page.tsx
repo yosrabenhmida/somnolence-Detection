@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+/*import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { finishWelcome } from "../auth/actions";
@@ -58,3 +58,4 @@ export default function WelcomePage() {
     </Suspense>
   );
 }
+*/

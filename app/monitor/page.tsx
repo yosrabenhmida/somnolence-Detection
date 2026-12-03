@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
 import { eyeAspectRatio, LEFT_EYE, RIGHT_EYE } from "@/lib/ear";
 import { ESCALATION } from "@/lib/escalation";
-import { loadThresholds } from "@/lib/settingsStorage";
 import { PERCLOSCalculator } from "@/lib/perclos";
 import { DrowsinessClassifier } from "@/lib/classifier";
 import { EscalationManager, type EscalationAction } from "@/lib/escalation";
@@ -11,8 +10,12 @@ import { alarm } from "@/lib/alarm";
 import { useBackgroundGap, useWakeLock } from "@/lib/useKeepAwake";
 import type { AlertLevel, Thresholds } from "@/lib/types";
 import CameraView from "@/components/CameraView";
-import StatusBadge, { LEVEL_COLORS } from "@/components/StatusBadge";
+import { LEVEL_COLORS } from "@/components/StatusBadge";
 import styles from "./dashboard.module.css";
+import { useRouter } from "next/navigation";
+import { isCalibrated, loadThresholds } from "@/lib/settingsStorage";
+import { useVoiceConfirm } from "@/hooks/useVoiceConfirm";
+
 type OpenEpisode = {
   startedAt: number;
   maxLevel: "DROWSY" | "SLEEPY";
@@ -30,6 +33,7 @@ function saveEpisode(ep: OpenEpisode, acknowledged: boolean) {
     keepalive: true,
   }).catch(() => {});
 }
+
 if (typeof window !== "undefined") {
   const originalError = console.error;
   console.error = (...args: unknown[]) => {
@@ -101,7 +105,38 @@ function VigilanceRing({ open, color }: { open: number; color: string }) {
   );
 }
 
+function statusText(level: AlertLevel, stage: EscalationAction | null) {
+  if (stage === "URGENT")
+    return {
+      title: "Alerte urgente envoyée",
+      text: "Ton proche a reçu une alerte urgente. Confirme dès que tu peux que tu vas bien.",
+    };
+  if (stage === "NOTIFY")
+    return {
+      title: "Ton proche a été prévenu",
+      text:
+        level === "NORMAL"
+          ? "Tu sembles réveillé. Confirme pour le rassurer."
+          : "Réveille-toi, puis confirme que tu vas bien.",
+    };
+  if (level === "SLEEPY")
+    return {
+      title: "Tu t'endors !",
+      text: "Réveille-toi. Dis « je suis réveillé » ou appuie sur le bouton.",
+    };
+  if (level === "DROWSY")
+    return {
+      title: "Tu as l'air fatigué",
+      text: "Pense à faire une pause. Confirme quand tu es de nouveau bien réveillé.",
+    };
+  return {
+    title: "Tout va bien",
+    text: "La surveillance est active. Rien à faire de ton côté.",
+  };
+}
+
 export default function MonitorPage() {
+  const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
   const calcRef = useRef<PERCLOSCalculator | null>(null);
   const escalationRef = useRef<EscalationManager | null>(null);
@@ -116,25 +151,10 @@ export default function MonitorPage() {
   const [noFaceFor, setNoFaceFor] = useState(0);
   const [level, setLevel] = useState<AlertLevel>("NORMAL");
   const [status, setStatus] = useState("Chargement du modèle...");
-  const [soundOn, setSoundOn] = useState(false);
   const [alertMsg, setAlertMsg] = useState<string | null>(null);
   const [active, setActive] = useState<Thresholds | null>(null);
   const [lastStage, setLastStage] = useState<EscalationAction | null>(null);
-
-  const toggleSound = () => {
-    if (soundOn) {
-      alarm.disable();
-      setSoundOn(false);
-    } else {
-      alarm.enable();
-      setSoundOn(true);
-    }
-  };
-
-  const testNotification = async () => {
-    setAlertMsg("Envoi du test...");
-    setAlertMsg(await postAlert("NOTIFY"));
-  };
+  const [audioReady, setAudioReady] = useState(false);
 
   // Bouton « Je vais bien » : coupe l'alarme, remet tout à zéro, prévient le proche
   const confirmAwake = async () => {
@@ -156,6 +176,36 @@ export default function MonitorPage() {
     }
   };
 
+  const voice = useVoiceConfirm(confirmAwake, "fr-FR");
+
+  // Un seul geste de l'utilisateur suffit pour débloquer le son et le micro
+  useEffect(() => {
+    const unlock = () => {
+      alarm.enable();
+      setAudioReady(true);
+      navigator.mediaDevices
+        ?.getUserMedia({ audio: true })
+        .then((s) => s.getTracks().forEach((t) => t.stop()))
+        .catch(() => {});
+    };
+    const nav = navigator as Navigator & {
+      userActivation?: { hasBeenActive: boolean };
+    };
+    let timer = 0;
+    if (nav.userActivation?.hasBeenActive) {
+      timer = window.setTimeout(unlock, 0); // déjà un clic avant (login, calibration)
+    } else {
+      window.addEventListener("pointerdown", unlock, { once: true });
+      window.addEventListener("keydown", unlock, { once: true });
+    }
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      alarm.disable();
+    };
+  }, []);
+
   useEffect(() => {
     let landmarker: FaceLandmarker | null = null;
     let raf = 0;
@@ -164,6 +214,11 @@ export default function MonitorPage() {
 
     async function init() {
       // Seuils de l'utilisateur, lus dans la base via /api/settings
+      if (!(await isCalibrated())) {
+        router.replace("/calibration");
+        return;
+      }
+
       const th = await loadThresholds();
       if (cancelled) return;
       setActive(th);
@@ -284,13 +339,38 @@ export default function MonitorPage() {
         episodeRef.current = null;
       }
     };
-  }, []);
+  }, [router]);
 
   const color = LEVEL_COLORS[level];
   const notified = lastStage === "NOTIFY" || lastStage === "URGENT";
   const urgent = lastStage === "URGENT";
   // Le bouton reste visible tant qu'une alarme sonne ou qu'une alerte n'a pas été confirmée
   const needsAck = level !== "NORMAL" || lastStage !== null;
+
+  const { title: headline, text: detail } = statusText(level, lastStage);
+
+  const steps = [
+    { label: "Alarme sonore", on: needsAck },
+    { label: "Proche prévenu", on: notified },
+    { label: "Alerte urgente", on: urgent },
+  ];
+
+  // L'écoute vocale démarre toute seule pendant une alerte, et s'arrête après
+  const {
+    status: voiceStatus,
+    error: voiceError,
+    start: startVoice,
+    stop: stopVoice,
+  } = voice;
+  useEffect(() => {
+    if (!needsAck) {
+      if (voiceStatus === "listening") stopVoice();
+      return;
+    }
+    if (!audioReady || voiceStatus !== "idle" || voiceError) return;
+    const t = setTimeout(startVoice, 400);
+    return () => clearTimeout(t);
+  }, [needsAck, audioReady, voiceStatus, voiceError, startVoice, stopVoice]);
 
   return (
     <main
@@ -304,6 +384,15 @@ export default function MonitorPage() {
           {status}
         </span>
       </header>
+
+      {!audioReady && (
+        <div className={styles.banner} role="status">
+          <span>
+            Touche l&apos;écran une fois pour activer l&apos;alarme sonore et le
+            micro.
+          </span>
+        </div>
+      )}
 
       {gap !== null && (
         <div className={styles.banner} role="alert">
@@ -343,110 +432,112 @@ export default function MonitorPage() {
         <div className={styles.side}>
           <section className={styles.ringCard}>
             <VigilanceRing open={1 - perclos} color={color} />
-            <StatusBadge level={level} />
+            <h2 className={styles.headline}>{headline}</h2>
+            <p className={styles.detail}>{detail}</p>
           </section>
 
           {needsAck && (
-            <button type="button" onClick={confirmAwake} className={styles.ack}>
-              <svg
-                width="28"
-                height="28"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+            <>
+              <button
+                type="button"
+                onClick={confirmAwake}
+                className={styles.ack}
               >
-                <path d="m5 12 5 5L20 7" />
-              </svg>
-              Je vais bien
-            </button>
-          )}
+                <svg
+                  width="28"
+                  height="28"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m5 12 5 5L20 7" />
+                </svg>
+                {notified
+                  ? "Je vais bien : rassurer mon proche"
+                  : "Je vais bien"}
+              </button>
 
-          <div className={styles.actions}>
-            <button
-              type="button"
-              onClick={toggleSound}
-              className={styles.button}
-            >
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+              <div
+                className={`${styles.voiceBox} ${
+                  voice.status === "listening" ? styles.listening : ""
+                } ${voice.error ? styles.voiceError : ""}`}
+                role="status"
               >
-                <path d="M11 5 6 9H2v6h4l5 4z" />
-                {soundOn ? (
-                  <path d="M16 9a4 4 0 0 1 0 6" />
-                ) : (
-                  <path d="m17 9 5 6m0-6-5 6" />
+                <svg
+                  width="26"
+                  height="26"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="9" y="3" width="6" height="11" rx="3" />
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                </svg>
+                <span>
+                  {voice.error ??
+                    (voice.status === "listening"
+                      ? "Je t'écoute : dis « je suis réveillé » ou « ça va »"
+                      : "Micro en attente…")}
+                </span>
+                {voice.error && (
+                  <button
+                    type="button"
+                    onClick={voice.start}
+                    className={styles.retry}
+                  >
+                    Réessayer
+                  </button>
                 )}
-              </svg>
-              {soundOn ? "Couper le son" : "Activer le son"}
-            </button>
-            <button
-              type="button"
-              onClick={testNotification}
-              className={styles.button}
-            >
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
-              </svg>
-              Tester la notification
-            </button>
-          </div>
+              </div>
 
-          {!soundOn && (
-            <p className={styles.warn}>
-              Son désactivé : aucune alarme ne sonnera.
-            </p>
+              {voice.heard && (
+                <p className={styles.heard}>Entendu : « {voice.heard} »</p>
+              )}
+            </>
           )}
+
           {alertMsg && (
             <p className={styles.msg} role="status">
               {alertMsg}
             </p>
           )}
 
-          <ol className={styles.chain} aria-label="Chaîne d'alerte">
-            <li
-              className={`${styles.step} ${level !== "NORMAL" ? styles.on : ""}`}
-            >
-              <i /> Alarme
-            </li>
-            <li className={`${styles.step} ${notified ? styles.on : ""}`}>
-              <i /> Notification
-            </li>
-            <li className={`${styles.step} ${urgent ? styles.on : ""}`}>
-              <i /> Urgent
-            </li>
-          </ol>
+          <section className={styles.chainCard}>
+            <h3 className={styles.chainTitle}>Si tu ne réagis pas</h3>
+            <ol className={styles.chainList}>
+              {steps.map((s, i) => (
+                <li
+                  key={s.label}
+                  className={`${styles.chainStep} ${
+                    s.on ? styles.chainOn : ""
+                  }`}
+                >
+                  <i>{i + 1}</i>
+                  {s.label}
+                </li>
+              ))}
+            </ol>
+          </section>
 
           {active && (
-            <p className={styles.hint}>
-              Seuils actifs : EAR &lt; {active.earThreshold} · fenêtre{" "}
-              {active.windowSeconds} s · DROWSY ≥{" "}
-              {Math.round(active.perclosDrowsy * 100)} % · SLEEPY ≥{" "}
-              {Math.round(active.perclosSleepy * 100)} % ou{" "}
-              {active.closedSecondsSleepy} s fermés
-            </p>
+            <details className={styles.tech}>
+              <summary>Détails techniques</summary>
+              <p>
+                Seuil EAR : {active.earThreshold.toFixed(3)} · fenêtre{" "}
+                {active.windowSeconds} s · somnolent ≥{" "}
+                {Math.round(active.perclosDrowsy * 100)} % · endormi ≥{" "}
+                {Math.round(active.perclosSleepy * 100)} % ou{" "}
+                {active.closedSecondsSleepy} s yeux fermés
+              </p>
+            </details>
           )}
         </div>
       </div>

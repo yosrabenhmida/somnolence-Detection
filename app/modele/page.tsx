@@ -1,4 +1,4 @@
-import resultats from "../../lib/resultats_modeles.json";
+/*import resultats from "../../lib/resultats_modeles.json";
 
 type Noeud =
   | { classe: number }
@@ -111,7 +111,7 @@ export default function ModelePage() {
           ))}
         </tbody>
       </table>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {/* eslint-disable-next-line @next/next/no-img-element *}
       <img
         src="/matrice_correlation.png"
         alt="Matrice de corrélation"
@@ -132,3 +132,4 @@ export default function ModelePage() {
     </main>
   );
 }
+*/

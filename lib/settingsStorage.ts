@@ -47,3 +47,29 @@ export function validateThresholds(t: Thresholds): string | null {
     return "Fermeture continue : une valeur entre 1 et 30 secondes.";
   return null;
 }
+const SKIP_KEY = "calibrationSkipped";
+
+// Autorise le moniteur sans calibration, pour cet onglet seulement
+export function skipCalibration() {
+  try {
+    sessionStorage.setItem(SKIP_KEY, "1");
+  } catch {
+    // stockage indisponible : on ignore
+  }
+}
+
+export async function isCalibrated(): Promise<boolean> {
+  try {
+    if (sessionStorage.getItem(SKIP_KEY) === "1") return true;
+  } catch {
+    // ignore
+  }
+  try {
+    const r = await fetch(ENDPOINT, { cache: "no-store" });
+    if (!r.ok) return true;
+    const data = await r.json();
+    return data?.calibrated !== false;
+  } catch {
+    return true;
+  }
+}

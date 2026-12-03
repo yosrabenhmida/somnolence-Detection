@@ -195,6 +195,13 @@
   color: #fca5a5;
 }
 
+a.primary {
+  display: inline-block;
+  text-align: center;
+  text-decoration: none;
+  margin-top: 12px;
+}
+
 @media (max-width: 700px) {
   .page {
     padding: 20px 16px;

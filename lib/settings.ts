@@ -61,12 +61,30 @@ export async function getUserThresholds(userId: number): Promise<Thresholds> {
     return DEFAULT_THRESHOLDS;
   }
 }
+export async function isUserCalibrated(userId: number): Promise<boolean> {
+  const db = await getDb();
+  const result = await db.execute({
+    sql: "SELECT calibrated_at FROM settings WHERE user_id = ?",
+    args: [userId],
+  });
+  return Boolean(result.rows[0]?.calibrated_at);
+}
 
-export async function saveUserThresholds(userId: number, t: Thresholds) {
+export async function saveUserThresholds(
+  userId: number,
+  t: Thresholds,
+  markCalibrated = false,
+) {
   const db = await getDb();
   await db.execute({
-    sql: `INSERT INTO settings (user_id, data) VALUES (?, ?)
-          ON CONFLICT(user_id) DO UPDATE SET data = excluded.data`,
-    args: [userId, JSON.stringify(t)],
+    sql: `INSERT INTO settings (user_id, data, calibrated_at) VALUES (?, ?, ?)
+          ON CONFLICT(user_id) DO UPDATE SET
+            data = excluded.data,
+            calibrated_at = COALESCE(excluded.calibrated_at, settings.calibrated_at)`,
+    args: [
+      userId,
+      JSON.stringify(t),
+      markCalibrated ? new Date().toISOString() : null,
+    ],
   });
 }

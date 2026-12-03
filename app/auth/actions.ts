@@ -47,7 +47,9 @@ export async function signup(
     maxAge: 60 * 10,
   });
 
-  redirect("/welcome");
+ // redirect("/welcome");
+
+redirect("/calibration");
 }
 
 export async function login(
@@ -74,7 +76,12 @@ export async function logout() {
   redirect("/auth/login");
 }
 
-export async function finishWelcome() {
+/*export async function finishWelcome() {
   (await cookies()).delete("ntfy_reveal");
-  redirect("/monitor");
+  //redirect("/monitor");
+    redirect("/calibration");
+}*/
+
+export async function dismissNtfyReveal() {
+  (await cookies()).delete("ntfy_reveal");
 }

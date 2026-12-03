@@ -200,6 +200,145 @@
   line-height: 1.5;
 }
 
+
+.headline {
+  margin: 0;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--accent);
+}
+
+.detail {
+  margin: 0;
+  max-width: 340px;
+  color: #98a6b8;
+  font-size: 17px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.voiceBox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 0 18px;
+  border-radius: 20px;
+  border: 1px solid #2dd4bf;
+  color: #2dd4bf;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.listening {
+  background: #0c2a27;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 8px rgba(45, 212, 191, 0.25);
+  }
+}
+
+.voiceError {
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+.retry {
+  margin-left: auto;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid #f59e0b;
+  background: transparent;
+  color: #fde68a;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.heard {
+  margin: 0;
+  color: #98a6b8;
+  font-size: 15px;
+}
+
+.chainCard {
+  padding: 14px 18px 16px;
+  border-radius: 20px;
+  background: #0f141b;
+  border: 1px solid #1d2530;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chainTitle {
+  margin: 0;
+  color: #98a6b8;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.chainList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chainStep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #5d6b7d;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.chainStep i {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #1d2530;
+  color: #98a6b8;
+  font-size: 13px;
+  font-style: normal;
+}
+
+.chainOn {
+  color: #eaf0f7;
+}
+
+.chainOn i {
+  background: var(--accent);
+  color: #070a0f;
+}
+
+.tech {
+  color: #98a6b8;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.tech summary {
+  cursor: pointer;
+}
+
+.tech p {
+  margin: 8px 0 0;
+}
+
 @media (max-width: 1000px) {
   .grid {
     grid-template-columns: 1fr;

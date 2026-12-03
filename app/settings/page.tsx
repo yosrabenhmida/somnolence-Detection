@@ -187,6 +187,17 @@ export default function SettingsPage() {
           ← Retour à la surveillance
         </Link>
       </header>
+      <section className={styles.card}>
+        <h2 className={styles.cardTitle}>Calibration automatique</h2>
+        <p className={styles.hint}>
+          Mesure l&apos;ouverture naturelle de tes yeux avec la caméra (15
+          secondes) et règle le seuil EAR à ta place.
+        </p>
+        <Link href="/calibration" className={styles.primary}>
+          Calibrer mes yeux
+        </Link>
+      </section>
+
       {initial ? <SettingsForm initial={initial} /> : <p>Chargement...</p>}
     </main>
   );

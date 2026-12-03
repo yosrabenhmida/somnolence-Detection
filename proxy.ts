@@ -3,7 +3,7 @@ import { jwtVerify } from "jose";
 
 const key = new TextEncoder().encode(process.env.SESSION_SECRET);
 
-const PROTECTED = ["/monitor", "/settings", "/history", "/welcome"];
+const PROTECTED = ["/monitor", "/settings", "/history", "/welcome", "/calibration"];
 const AUTH_PAGES = ["/auth/login", "/auth/signup"];
 
 export async function proxy(req: NextRequest) {
@@ -41,7 +41,8 @@ export async function proxy(req: NextRequest) {
 export const config = {
   matcher: [
     "/monitor/:path*",
-    "/welcome/:path*",
+   // "/welcome/:path*",
+   "/calibration/:path*",
     "/settings/:path*",
     "/history/:path*",
     "/auth/login",
