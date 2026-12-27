@@ -64,8 +64,6 @@ export async function POST(req: Request) {
             tags: ["white_check_mark"],
           };
 
-  // TEMPORAIRE (à supprimer après le test) : affiche ton canal dans le terminal
-  console.log("ntfy topic:", String(user.ntfy_topic));
 
   // 5. Envoi au canal de CET utilisateur
   try {

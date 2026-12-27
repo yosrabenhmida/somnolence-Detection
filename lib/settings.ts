@@ -1,5 +1,5 @@
 import "server-only";
-import { getDb } from "./db";
+import { sql } from "./db";
 import { DEFAULT_THRESHOLDS } from "./config";
 import type { Thresholds } from "./types";
 
@@ -46,12 +46,8 @@ export function parseThresholds(input: unknown): Thresholds | string {
 }
 
 export async function getUserThresholds(userId: number): Promise<Thresholds> {
-  const db = await getDb();
-  const result = await db.execute({
-    sql: "SELECT data FROM settings WHERE user_id = ?",
-    args: [userId],
-  });
-  const row = result.rows[0];
+  const rows = await sql`SELECT data FROM settings WHERE user_id = ${userId}`;
+  const row = rows[0];
   if (!row) return DEFAULT_THRESHOLDS;
 
   try {
@@ -61,13 +57,12 @@ export async function getUserThresholds(userId: number): Promise<Thresholds> {
     return DEFAULT_THRESHOLDS;
   }
 }
+
 export async function isUserCalibrated(userId: number): Promise<boolean> {
-  const db = await getDb();
-  const result = await db.execute({
-    sql: "SELECT calibrated_at FROM settings WHERE user_id = ?",
-    args: [userId],
-  });
-  return Boolean(result.rows[0]?.calibrated_at);
+  const rows = await sql`
+    SELECT calibrated_at FROM settings WHERE user_id = ${userId}
+  `;
+  return Boolean(rows[0]?.calibrated_at);
 }
 
 export async function saveUserThresholds(
@@ -75,16 +70,12 @@ export async function saveUserThresholds(
   t: Thresholds,
   markCalibrated = false,
 ) {
-  const db = await getDb();
-  await db.execute({
-    sql: `INSERT INTO settings (user_id, data, calibrated_at) VALUES (?, ?, ?)
-          ON CONFLICT(user_id) DO UPDATE SET
-            data = excluded.data,
-            calibrated_at = COALESCE(excluded.calibrated_at, settings.calibrated_at)`,
-    args: [
-      userId,
-      JSON.stringify(t),
-      markCalibrated ? new Date().toISOString() : null,
-    ],
-  });
+  const calibratedAt = markCalibrated ? new Date().toISOString() : null;
+  await sql`
+    INSERT INTO settings (user_id, data, calibrated_at)
+    VALUES (${userId}, ${JSON.stringify(t)}, ${calibratedAt})
+    ON CONFLICT (user_id) DO UPDATE SET
+      data = EXCLUDED.data,
+      calibrated_at = COALESCE(EXCLUDED.calibrated_at, settings.calibrated_at)
+  `;
 }

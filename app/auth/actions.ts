@@ -76,11 +76,11 @@ export async function logout() {
   redirect("/auth/login");
 }
 
-/*export async function finishWelcome() {
+export async function finishWelcome() {
   (await cookies()).delete("ntfy_reveal");
   //redirect("/monitor");
     redirect("/calibration");
-}*/
+}
 
 export async function dismissNtfyReveal() {
   (await cookies()).delete("ntfy_reveal");
