@@ -60,5 +60,5 @@ et dans les variables d'environnement de Vercel.
 
 ## Auteurs
 
-Yosra Ben Hmida 
-Wafa Ennour
+- Yosra Ben Hmida
+- Wafa Ennour
